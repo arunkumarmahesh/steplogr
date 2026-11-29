@@ -1,0 +1,30 @@
+Package: steplogr
+Title: SAS-Style Step-by-Step Logging for Clinical R Programs
+Version: 0.1.0
+Authors@R: c(
+    person("Avinash", "Bandi", , "bandi_avinash@lilly.com", role = "aut"),
+    person("Arun Kumar", "Mahesh", , "arunkumar.mahesh@lilly.com", role = c("aut", "cre"))
+    )
+Description: Provides SAS-style step-by-step logging and log validation for
+    clinical R programs. Wraps code blocks to produce familiar NOTE/WARNING/ERROR
+    output with code echo, object tracking, per-step timing, input detection,
+    row count deltas, function call summaries, and file source tracking. Includes
+    a companion log scanner that produces SAS-style .log + .lst validation files.
+    Built for pharma programmers transitioning from SAS to R.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Depends: R (>= 4.1.0)
+Suggests:
+    testthat (>= 3.0.0),
+    covr,
+    lintr,
+    knitr,
+    rmarkdown,
+    haven
+Config/testthat/edition: 3
+VignetteBuilder: knitr
+URL: https://github.com/arunkumarmahesh/steplogr,
+    https://arunkumarmahesh.github.io/steplogr/
+BugReports: https://github.com/arunkumarmahesh/steplogr/issues

@@ -1,0 +1,12 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.github$
+^LICENSE\.md$
+^docs$
+^README\.Rmd$
+^codecov\.yml$
+^_pkgdown\.yml$
+^\.lintr$
+^steplogr\.png$
+^pkgdown$
+^cran-comments\.md$

@@ -1,0 +1,137 @@
+---
+title: "Getting Started with steplogr"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with steplogr}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+## Overview
+
+**steplogr** provides SAS-style step-by-step logging for clinical R programs.
+It wraps code blocks to produce familiar NOTE/WARNING/ERROR output with code
+echo, object tracking, and per-step timing — the same log structure that pharma
+programmers know from SAS.
+
+```{r setup}
+library(steplogr)
+```
+
+## Basic Step Logging
+
+Wrap any code block with `run_step()` to get structured log output:
+
+```{r basic}
+run_step("Create analysis dataset", {
+  adsl <- data.frame(
+    USUBJID = paste0("SUBJ-", 1:5),
+    AGE     = c(45, 52, 38, 61, 29),
+    SEX     = c("M", "F", "F", "M", "F")
+  )
+})
+```
+
+Each step shows:
+
+- **Header** with the step label
+- **Code echo** — the exact code being executed
+- **Object notes** — what was created or modified, with dimensions
+- **Status** — OK, WARNING, or ERROR
+- **Timing** — CPU and wall-clock time
+
+## Program Start and End Banners
+
+For a complete program log, use `type = "start"` and `type = "end"` to wrap
+all your steps with session metadata:
+
+```{r banners}
+run_step("adsl.R", type = "start", purpose = "Build ADSL dataset")
+
+run_step("Create demographics", {
+  adsl <- data.frame(
+    USUBJID = paste0("SUBJ-", 1:10),
+    AGE     = sample(25:75, 10),
+    SEX     = sample(c("M", "F"), 10, replace = TRUE)
+  )
+})
+
+run_step("Derive age groups", {
+  adsl$AGEGR1 <- ifelse(adsl$AGE >= 65, ">=65", "<65")
+})
+
+run_step("adsl.R", type = "end")
+```
+
+The program footer summarizes: total steps, errors, warnings, and elapsed time.
+
+## Error Handling
+
+**The program never stops.** Errors are caught, logged, and execution continues
+to the next step — just like SAS continues after an error step:
+
+```{r errors}
+run_step("Step that will fail", {
+  bad_result <- log("not a number")
+})
+
+run_step("Step after error - still runs", {
+  good_result <- data.frame(STATUS = "OK", N = 42L)
+})
+```
+
+## Warning Capture
+
+Warnings are captured and reported with deduplication:
+
+```{r warnings}
+run_step("Generate warnings", {
+  x <- as.numeric(c("1", "abc", "3", "def", "5"))
+})
+```
+
+## Multiple Assignments
+
+All objects created or modified in a step are tracked:
+
+```{r multiple}
+run_step("Build multiple datasets", {
+  dm <- data.frame(USUBJID = paste0("S-", 1:8), ARM = rep(c("TRT", "PBO"), 4))
+  ae <- data.frame(USUBJID = paste0("S-", 1:4), AEDECOD = c("Headache", "Nausea", "Fatigue", "Rash"))
+  vs <- data.frame(USUBJID = paste0("S-", 1:8), VSTESTCD = "SYSBP", VSSTRESN = rnorm(8, 120, 10))
+})
+```
+
+## Quick Intro to rlogcheck()
+
+After capturing your log to a file, scan it for issues:
+
+```{r rlogcheck}
+# Create a sample log with issues
+log_file <- tempfile(fileext = ".log")
+writeLines(c(
+  "NOTE: Step started at 2026-06-15 09:00:00",
+  "NOTE: Object 'adsl' created [254 rows x 28 cols]",
+  "WARNING: NAs introduced by coercion",
+  "NOTE: Step completed (WARNING)",
+  "ERROR: object 'xyz' not found",
+  "NOTE: Step completed (ERROR)"
+), log_file)
+
+# Scan and print report
+rlogcheck(log_file)
+```
+
+## Next Steps
+
+- See `vignette("feature-flags")` for input detection, row deltas, function
+  summaries, and file source tracking
+- See `vignette("log-validation")` for the complete .log + .lst workflow
+  with `rlogcheck()` and the `logfile` parameter

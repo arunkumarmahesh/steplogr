@@ -1,0 +1,256 @@
+---
+title: "Log Validation Workflow"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Log Validation Workflow}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(steplogr)
+```
+
+## The .log + .lst Workflow
+
+In SAS programming, every program produces two files:
+
+- **`.log`** — complete execution log (code, notes, warnings, errors)
+- **`.lst`** — validation report summarizing any issues found
+
+`steplogr` replicates this workflow in R using `run_step()` + `rlogcheck()`.
+
+## Manual Workflow (Using sink)
+
+The traditional approach uses `sink()` to capture output:
+
+```{r manual-workflow}
+log_file <- tempfile(fileext = ".log")
+lst_file <- tempfile(fileext = ".lst")
+
+# Capture all output to .log
+sink(log_file)
+
+run_step("adae.R", type = "start", purpose = "Build ADAE")
+
+run_step("Create source data", {
+  dm <- data.frame(USUBJID = paste0("S-", 1:20), AGE = sample(30:70, 20, replace = TRUE))
+  ae <- data.frame(USUBJID = paste0("S-", sample(1:20, 40, replace = TRUE)),
+                   AEDECOD = sample(c("Headache", "Nausea", "Fatigue", "Rash"), 40, replace = TRUE))
+})
+
+run_step("Merge and derive", {
+  adae <- merge(ae, dm, by = "USUBJID")
+  adae$AGEGR1 <- ifelse(adae$AGE >= 65, ">=65", "<65")
+})
+
+run_step("adae.R", type = "end")
+
+sink()
+
+# Scan the .log and produce .lst
+rlogcheck(log_file, outfile = lst_file)
+
+# View the .lst report
+cat(readLines(lst_file), sep = "\n")
+```
+
+## Automatic Workflow (Using `logfile` Parameter)
+
+The `logfile` parameter eliminates the `sink()`/`close()` boilerplate.
+Pass it to `type = "start"` and everything is handled automatically:
+
+```{r auto-workflow}
+auto_log <- tempfile(fileext = ".log")
+
+# logfile handles: sink open, capture, sink close, AND .lst production
+run_step("adae.R", type = "start", purpose = "Build ADAE (auto)", logfile = auto_log)
+
+run_step("Load data", {
+  dm <- data.frame(USUBJID = paste0("S-", 1:15), TRT = rep(c("Drug", "Placebo"), length.out = 15))
+  ae <- data.frame(USUBJID = paste0("S-", sample(1:15, 25, replace = TRUE)),
+                   AESEV = sample(c("MILD", "MODERATE", "SEVERE"), 25, replace = TRUE))
+})
+
+run_step("Derive flags", {
+  adae <- merge(ae, dm, by = "USUBJID")
+  adae$TRTEMFL <- "Y"
+})
+
+run_step("adae.R", type = "end")
+# ← sink auto-closed, .lst auto-produced
+
+# Verify files were created
+auto_lst <- sub("\\.log$", ".lst", auto_log)
+cat("Log exists:", file.exists(auto_log), "\n")
+cat("Lst exists:", file.exists(auto_lst), "\n")
+cat("\n--- .lst report ---\n")
+cat(readLines(auto_lst), sep = "\n")
+```
+
+### `split` Parameter
+
+By default, `split = TRUE` sends output to both the log file **and** the
+console. Use `split = FALSE` for silent logging (output goes only to file):
+
+```{r split-false}
+silent_log <- tempfile(fileext = ".log")
+
+run_step("quiet.R", type = "start", purpose = "Silent run", logfile = silent_log, split = FALSE)
+run_step("Work", {
+  result <- data.frame(X = 1:10)
+})
+run_step("quiet.R", type = "end")
+
+cat("Log captured silently:", length(readLines(silent_log)), "lines\n")
+```
+
+## rlogcheck() in Detail
+
+### Basic Usage
+
+```{r rlogcheck-basic}
+# Create a log with various issues
+sample_log <- tempfile(fileext = ".log")
+writeLines(c(
+  "NOTE: Program started at 2026-06-15 09:00:00",
+  "NOTE: Object 'dm' created [306 rows x 27 cols]",
+  "NOTE: Step completed (OK)",
+  "Warning message: NAs introduced by coercion",
+  "NOTE: Step completed (WARNING)",
+  "Error in eval(expr): object 'xyz' not found",
+  "NOTE: Step completed (ERROR)",
+  "NOTE: Object 'adae' created [1191 rows x 22 cols]",
+  "NOTE: variable 'TRTSDT' not found in dataset",
+  "NOTE: Program completed — 3 steps, 1 error, 1 warning"
+), sample_log)
+
+result <- rlogcheck(sample_log)
+```
+
+### Return Value
+
+`rlogcheck()` invisibly returns a list with `matches`, `errors`, and
+`warnings`:
+
+```{r return-value}
+# Matches: every line x pattern combination
+head(result$matches)
+
+# Counts: how many ERROR and WARNING lines were found
+result$errors
+result$warnings
+```
+
+### Writing to File
+
+```{r outfile}
+lst_out <- tempfile(fileext = ".lst")
+rlogcheck(sample_log, outfile = lst_out)
+cat(readLines(lst_out), sep = "\n")
+```
+
+### Severity Classification
+
+Findings are classified into two tiers (informational messages are not
+flagged):
+
+| Severity | Patterns |
+|----------|----------|
+| **ERROR** | `error:`, `error in`, `uerror`, `rum_error`, `abnormally terminated`, `segmentation violation`, `not found`, `does not exist`, `could not be written`, `lost card`, `invalid numeric data` |
+| **WARNING** | `warning:`, `warning message`, `uwarning`, `rum_warning`, and other non-fatal notices (e.g. `uninitialized`, `invalid argument`, `division by zero detected`) |
+
+### Custom Patterns
+
+Add your own search patterns with `msgdata`:
+
+```{r custom-patterns}
+custom_log <- tempfile(fileext = ".log")
+writeLines(c(
+  "NOTE: Step completed",
+  "VALIDATION FAIL: ADSL row count mismatch",
+  "QC NOTE: 3 subjects missing TRTSDT"
+), custom_log)
+
+rlogcheck(custom_log, msgdata = c("VALIDATION FAIL", "QC NOTE"))
+```
+
+### Deduplication with `norepeat`
+
+By default (`norepeat = TRUE`), repeated identical lines appear only once
+in the detail section:
+
+```{r norepeat}
+dup_log <- tempfile(fileext = ".log")
+writeLines(rep("WARNING: NAs introduced by coercion", 10), dup_log)
+
+# Default: shows the line once
+result_dedup <- rlogcheck(dup_log, norepeat = TRUE)
+cat("Unique detail lines:", nrow(result_dedup$matches), "\n")
+```
+
+## Complete End-to-End Example
+
+A typical clinical program workflow:
+
+```{r end-to-end}
+prog_log <- tempfile(fileext = ".log")
+
+run_step("t_ae_summary.R", type = "start",
+         purpose = "AE Summary Table",
+         logfile = prog_log)
+
+run_step("Read source", dim = TRUE, {
+  adsl <- data.frame(
+    USUBJID = paste0("SUBJ-", 1:50),
+    SAFFL   = sample(c("Y", "N"), 50, replace = TRUE, prob = c(0.9, 0.1)),
+    TRT01A  = sample(c("Drug A", "Drug B", "Placebo"), 50, replace = TRUE)
+  )
+  adae <- data.frame(
+    USUBJID = paste0("SUBJ-", sample(1:50, 120, replace = TRUE)),
+    AEDECOD = sample(c("Headache", "Nausea", "Dizziness", "Fatigue", "Rash"), 120, replace = TRUE),
+    AESEV   = sample(c("MILD", "MODERATE", "SEVERE"), 120, replace = TRUE, prob = c(0.6, 0.3, 0.1)),
+    TRTEMFL = "Y"
+  )
+})
+
+run_step("Apply safety population", dim = TRUE, row = TRUE, {
+  adsl <- adsl[adsl$SAFFL == "Y", ]
+  adae <- adae[adae$USUBJID %in% adsl$USUBJID, ]
+})
+
+run_step("Derive severity flag", fun = TRUE, {
+  adae$AESEVN <- ifelse(adae$AESEV == "MILD", 1L,
+                        ifelse(adae$AESEV == "MODERATE", 2L, 3L))
+  adae$AESER  <- ifelse(adae$AESEV == "SEVERE", "Y", "N")
+})
+
+run_step("Build summary counts", {
+  ae_summary <- as.data.frame(table(adae$TRT01A, adae$AEDECOD))
+  names(ae_summary) <- c("TRT01A", "AEDECOD", "N")
+})
+
+run_step("t_ae_summary.R", type = "end")
+
+# .lst was auto-produced
+lst_path <- sub("\\.log$", ".lst", prog_log)
+cat("\n--- Validation Report (.lst) ---\n")
+cat(readLines(lst_path), sep = "\n")
+```
+
+## Summary
+
+| Approach | Code |
+|----------|------|
+| Manual sink | `sink(f); ...; sink(); rlogcheck(f, outfile = lst)` |
+| Auto logfile | `run_step("x.R", type = "start", logfile = f)` |
+| Console scan | `rlogcheck("prog.log")` |
+| File report | `rlogcheck("prog.log", outfile = "prog.lst")` |
+| Custom patterns | `rlogcheck(f, msgdata = c("CUSTOM"))` |

@@ -1,0 +1,29 @@
+url: https://arunkumarmahesh.github.io/steplogr/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [intro, reference, articles]
+    right: [search, github]
+  components:
+    intro:
+      text: Get Started
+      href: articles/steplogr.html
+    articles:
+      text: Articles
+      menu:
+        - text: Feature Flags
+          href: articles/feature-flags.html
+        - text: Log Validation Workflow
+          href: articles/log-validation.html
+
+reference:
+  - title: Step Logging
+    contents:
+      - run_step
+      - run_step_options
+  - title: Log Validation
+    contents:
+      - rlogcheck
