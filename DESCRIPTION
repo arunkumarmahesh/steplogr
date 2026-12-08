@@ -17,7 +17,7 @@ Description: Provides 'SAS'-style step-by-step logging and log validation for
     familiar NOTE/WARNING/ERROR output with code echo, object tracking,
     per-step timing, input detection, row count deltas, function call
     summaries, and file source tracking. The companion function rlogcheck()
-    scans a log and produces 'SAS'-style .log and .lst validation files.
+    scans a log and produces 'SAS'-style '.log' and '.lst' validation files.
     Built for pharma programmers transitioning from 'SAS' to R.
 License: MIT + file LICENSE
 Encoding: UTF-8
