@@ -57,17 +57,25 @@ reports, timing, and optional feature flags for input detection, row
 deltas, function summaries, and file source tracking.
 }
 \examples{
-\dontrun{
-# Full workflow with logfile
-run_step("adae.R", type = "start", purpose = "Build ADAE",
-         logfile = "logs/adae.log")
-run_step_options(dim = TRUE, row = TRUE, fun = TRUE, source = TRUE)
-
-run_step("Read data", {
-  adae <- haven::read_sas("sdtm/ae.sas7bdat")
+# Steps print a SAS-style log to the console
+run_step("Create data", {
+  df <- data.frame(id = 1:5, val = c(10, 20, 30, 40, 50))
 })
 
-run_step("adae.R", type = "end")
-}
+run_step("Filter rows", {
+  df <- df[df$val > 20, , drop = FALSE]
+}, row = TRUE)
+
+# Full program with a log file in a temporary folder
+log_file <- file.path(tempdir(), "demo.log")
+run_step("demo.R", type = "start", purpose = "Example program",
+         logfile = log_file)
+run_step("Summarise", {
+  total <- sum(df$val)
+})
+run_step("demo.R", type = "end")
+
+# Clean up
+unlink(file.path(tempdir(), c("demo.log", "demo.lst")))
 
 }

@@ -42,17 +42,27 @@
 #' program footer, is reported on its own.
 #'
 #' @examples
-#' \dontrun{
-#' # Write .lst report to file
-#' rlogcheck("logs/adae.log", outfile = "logs/adae.lst")
+#' # Create a small example log
+#' log_file <- file.path(tempdir(), "example.log")
+#' writeLines(c(
+#'   "NOTE: Step started",
+#'   "Warning message: NAs introduced by coercion",
+#'   "Error in f(): object 'x' not found"
+#' ), log_file)
 #'
-#' # Print to console
-#' rlogcheck("logs/adae.log")
+#' # Print the report to the console
+#' res <- rlogcheck(log_file)
+#' res$errors
+#' res$warnings
+#'
+#' # Write the report to a .lst file
+#' lst_file <- file.path(tempdir(), "example.lst")
+#' rlogcheck(log_file, outfile = lst_file)
 #'
 #' # Add custom patterns
-#' rlogcheck("logs/adae.log", outfile = "logs/adae.lst",
-#'           msgdata = c("deprecated", "removed"))
-#' }
+#' rlogcheck(log_file, msgdata = c("deprecated", "removed"))
+#'
+#' unlink(c(log_file, lst_file))
 #'
 #' @export
 rlogcheck <- function(logfile,

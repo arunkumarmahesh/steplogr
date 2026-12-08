@@ -4,11 +4,11 @@
 \name{steplogr-package}
 \alias{steplogr}
 \alias{steplogr-package}
-\title{steplogr: SAS-Style Step-by-Step Logging for Clinical R Programs}
+\title{steplogr: 'SAS'-Style Step-by-Step Logging for Clinical R Programs}
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 
-Provides SAS-style step-by-step logging and log validation for clinical R programs. Wraps code blocks to produce familiar NOTE/WARNING/ERROR output with code echo, object tracking, per-step timing, input detection, row count deltas, function call summaries, and file source tracking. Includes a companion log scanner that produces SAS-style .log + .lst validation files. Built for pharma programmers transitioning from SAS to R.
+Provides 'SAS'-style step-by-step logging and log validation for clinical R programs. The function run_step() wraps code blocks to produce familiar NOTE/WARNING/ERROR output with code echo, object tracking, per-step timing, input detection, row count deltas, function call summaries, and file source tracking. The companion function rlogcheck() scans a log and produces 'SAS'-style .log and .lst validation files. Built for pharma programmers transitioning from 'SAS' to R.
 }
 \seealso{
 Useful links:
@@ -24,7 +24,13 @@ Useful links:
 
 Authors:
 \itemize{
+  \item Arun Kumar Mahesh \email{arunkumar.mahesh@lilly.com}
   \item Avinash Bandi \email{bandi_avinash@lilly.com}
+}
+
+Other contributors:
+\itemize{
+  \item  Eli Lilly and Company [copyright holder, funder]
 }
 
 }
